@@ -12,9 +12,7 @@
 
   <div class="container" id="container">
     <div class="card" id="card">
-
-      <!-- 正面：3D 圣诞贺卡 -->
-      <div class="card-face card-front">
+      <div class="card-inner">
         <div class="card-bg">
           <img src="assets/jyoti/card.jpg" alt="圣诞贺卡">
         </div>
@@ -37,14 +35,14 @@
       </div>
 
       <!-- 背面：翻转 180° 后显示的第二张图片 -->
-      <div class="card-face card-back">
+      <div class="card-back">
         <img src="assets/memory.jpg" alt="礼物已送达的照片">
       </div>
-
     </div>
   </div>
 
   <div class="ui">
+    <button class="gyro-btn" id="gyroBtn" type="button">🧭 开启陀螺仪 3D 效果</button>
     <div class="hint" id="hint">点击卡片翻面 ✨</div>
   </div>
 
@@ -52,44 +50,194 @@
   (() => {
     'use strict';
 
+    const containerEl = document.getElementById('container');
     const card = document.getElementById('card');
+    const gyroBtn = document.getElementById('gyroBtn');
     const hint = document.getElementById('hint');
 
-    // 卡片固定不动，只做左右 180° 翻面
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const isTouch = window.matchMedia('(pointer: coarse)').matches ||
+      ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    // 卡片状态：scale 适配屏幕；flip 为左右翻转角度（0 正面，180 背面）
     const view = { scale: 1, flip: 0 };
+    const tilt = { x: 0, y: 0, tx: 0, ty: 0 }; // rotateX / rotateY（原站 3D 效果）
+    const gyro = { active: false, listening: false, base: null, cal: 0, sumB: 0, sumG: 0 };
+
     let flipped = false;
     let flipTarget = 0;
 
+    function hintNormal() {
+      if (gyro.active) return '倾斜手机 · 卡片跟着你转 ✨ 点击卡片翻面';
+      return '点击卡片翻面 ✨';
+    }
+
+    function toggleFlip() {
+      flipped = !flipped;
+      flipTarget = flipped ? 180 : 0;
+      hint.textContent = flipped ? '点击卡片翻回正面 ✨' : hintNormal();
+    }
+
+    // ---------- 自适应屏幕大小：整张卡片等比缩放 ----------
     function fit() {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const availW = vw - 28;
-      const availH = vh - 96;
+      const availH = vh - (isTouch || isIOS ? 150 : 104);
       view.scale = Math.min(1, availW / 400, availH / 600);
     }
     window.addEventListener('resize', fit);
     fit();
 
-    function toggleFlip() {
-      flipped = !flipped;
-      flipTarget = flipped ? 180 : 0;
-      hint.textContent = flipped ? '点击卡片翻回正面 ✨' : '点击卡片翻面 ✨';
+    // 原站 3D 浮层效果：title / santa / tree 沿 Z 轴浮起
+    function setPop(on) {
+      card.classList.toggle('pop', on);
     }
 
+    // ---------- 陀螺仪（替代原站的 mousemove / mouseover） ----------
+    function gyroUI() {
+      gyroBtn.textContent = '✓ 陀螺仪已开启 · 点此校准';
+      gyroBtn.classList.add('on');
+      hint.textContent = hintNormal();
+    }
+
+    function onOrient(e) {
+      if (e.beta === null && e.gamma === null) return;
+      const beta = e.beta || 0;    // 前后倾斜
+      const gamma = e.gamma || 0;  // 左右倾斜
+      if (!gyro.base) {
+        gyro.sumB += beta;
+        gyro.sumG += gamma;
+        gyro.cal++;
+        if (gyro.cal < 6) return;
+        gyro.base = { b: gyro.sumB / gyro.cal, g: gyro.sumG / gyro.cal };
+      }
+      if (!gyro.active) {
+        gyro.active = true;
+        setPop(true); // 相当于原站的 mouseover，浮层展开
+        gyroUI();
+      }
+      let dg = gamma - gyro.base.g;
+      let db = beta - gyro.base.b;
+      if (Math.abs(dg) < 1.5) dg = 0; else dg -= Math.sign(dg) * 1.5;
+      if (Math.abs(db) < 1.5) db = 0; else db -= Math.sign(db) * 1.5;
+      // 倾斜手机 → rotateY / rotateX（最大 ±15°，对应原站鼠标移动）
+      tilt.ty = clamp(dg / 2.2, -15, 15);
+      tilt.tx = clamp(db / 2.2, -15, 15);
+    }
+
+    function startGyroListener() {
+      if (gyro.listening) return;
+      gyro.listening = true;
+      window.addEventListener('deviceorientation', onOrient);
+    }
+
+    async function requestGyro() {
+      if (gyro.active) {
+        gyro.base = null;
+        gyro.cal = 0;
+        gyro.sumB = 0;
+        gyro.sumG = 0;
+        tilt.tx = 0;
+        tilt.ty = 0;
+        hint.textContent = '已重新校准，倾斜手机试试 ✨';
+        return;
+      }
+      if (typeof DeviceOrientationEvent === 'undefined') {
+        gyroBtn.textContent = '🧭 此浏览器不支持陀螺仪';
+        hint.textContent = '点击卡片可以翻面 ✨';
+        return;
+      }
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        try {
+          const res = await DeviceOrientationEvent.requestPermission();
+          if (res === 'granted') {
+            gyro.base = null;
+            gyro.cal = 0;
+            gyro.sumB = 0;
+            gyro.sumG = 0;
+            startGyroListener();
+            gyroBtn.textContent = '✓ 已授权 · 等传感器数据…';
+            hint.textContent = '把手机立起来轻轻倾斜试试 ✨';
+          } else {
+            gyroBtn.textContent = '🧭 未获得权限，点此重试';
+            hint.textContent = '可以在浏览器设置里允许「运动与方向」访问';
+          }
+        } catch (err) {
+          gyroBtn.textContent = '🧭 开启失败，点此重试';
+          hint.textContent = '陀螺仪需要在 HTTPS 网页中打开';
+        }
+      } else {
+        gyro.base = null;
+        gyro.cal = 0;
+        gyro.sumB = 0;
+        gyro.sumG = 0;
+        startGyroListener();
+        gyroBtn.textContent = '✓ 已开启 · 点此校准';
+        gyroBtn.classList.add('on');
+        hint.textContent = '倾斜手机试试 ✨';
+      }
+    }
+
+    gyroBtn.addEventListener('click', requestGyro);
+
+    // 安卓等无需授权：直接挂监听，有数据自动生效
+    if (typeof DeviceOrientationEvent !== 'undefined' &&
+        typeof DeviceOrientationEvent.requestPermission !== 'function') {
+      startGyroListener();
+    }
+
+    // 手机/iOS 显示陀螺仪按钮
+    if (isTouch || (isIOS && typeof DeviceOrientationEvent !== 'undefined' &&
+        typeof DeviceOrientationEvent.requestPermission === 'function')) {
+      gyroBtn.classList.add('show');
+    }
+    hint.textContent = hintNormal();
+
+    // ---------- 电脑端：照搬原站鼠标效果（mousemove 倾斜 + mouseover 浮层） ----------
+    if (!isTouch) {
+      card.addEventListener('mousemove', (e) => {
+        if (gyro.active) return;
+        // 原站公式：rotateY / rotateX 跟随鼠标，限制在 ±16° 内更稳
+        tilt.ty = clamp((window.innerWidth / 2 - e.clientX) / 15, -16, 16);
+        tilt.tx = clamp((window.innerHeight / 2 - e.clientY) / 15, -16, 16);
+      });
+      card.addEventListener('mouseenter', () => {
+        if (!gyro.active) setPop(true);
+      });
+      card.addEventListener('mouseleave', () => {
+        if (!gyro.active) {
+          setPop(false);
+          tilt.tx = 0;
+          tilt.ty = 0;
+        }
+      });
+    }
+
+    // ---------- 点击卡片：左右 180° 翻面 ----------
     card.addEventListener('click', toggleFlip);
 
+    // ---------- 动画循环 ----------
     let lastT = performance.now();
     function tick(now) {
       const dt = Math.min(0.05, Math.max(0.001, ((now || performance.now()) - lastT) / 1000));
       lastT = now || performance.now();
-      view.flip += (flipTarget - view.flip) * (1 - Math.exp(-dt * 6.5));
+
+      const kTilt = 1 - Math.exp(-dt * 8);
+      const kFlip = 1 - Math.exp(-dt * 6.5);
+      tilt.x += (tilt.tx - tilt.x) * kTilt;
+      tilt.y += (tilt.ty - tilt.y) * kTilt;
+      view.flip += (flipTarget - view.flip) * kFlip;
       if (Math.abs(flipTarget - view.flip) < 0.05) view.flip = flipTarget;
 
       // 翻过 90° 才切换显示的面，避免正反面重叠闪烁
       card.classList.toggle('flipped', view.flip > 90);
       card.style.transform =
         'scale(' + view.scale.toFixed(4) + ') ' +
-        'rotateY(' + view.flip.toFixed(2) + 'deg)';
+        'rotateY(' + (tilt.y + view.flip).toFixed(2) + 'deg) ' +
+        'rotateX(' + tilt.x.toFixed(2) + 'deg)';
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);

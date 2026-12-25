@@ -48,7 +48,7 @@ body{
   touch-action:none;
 }
 
-/* ---------- 3D 翻转卡片本体 ---------- */
+/* ---------- 卡片本体（原站 .card，外加背面图片） ---------- */
 .card{
   position:relative;
   width:400px;
@@ -57,26 +57,18 @@ body{
   will-change:transform;
   cursor:pointer;
 }
-.card-face{
+.card-inner{
   position:absolute;
   inset:0;
-  border-radius:10px;
-  backface-visibility:hidden;
-  -webkit-backface-visibility:hidden;
-  transform-style:flat;
-}
-
-/* 正面：沿用原站布局（平面渲染，不做子元素 3D 位移） */
-.card-front{
   display:flex;
   justify-content:center;
   align-items:center;
-  transform:rotateY(0deg) translateZ(1px);
-  transform-style:flat;
+  transform-style:preserve-3d;
 }
-/* 翻到背面后隐藏正面；在正面时隐藏背面，避免两个面同时渲染闪烁 */
-.card.flipped .card-front{ visibility:hidden; }
+/* 翻到背面后隐藏正面；在正面时隐藏背面（不用 backface-visibility，Safari 更稳） */
+.card.flipped .card-inner{ visibility:hidden; }
 .card:not(.flipped) .card-back{ visibility:hidden; }
+
 .card .card-bg{
   position:absolute;
 }
@@ -123,6 +115,7 @@ body{
 }
 .card .images{
   z-index:2;
+  transform-style:preserve-3d;
   margin-right:150px;
   margin-top:100px;
   margin-left:50px;
@@ -144,7 +137,12 @@ body{
   transition:all 0.3s ease-out;
 }
 
-/* ---------- 我们自己的手写祝福（写在贺卡底部空白处） ---------- */
+/* ---------- 原站 3D 浮层效果（照搬原 source 的位移数值） ---------- */
+.card.pop .title{ transform:translate3d(0,0,160px); }
+.card.pop .santa{ transform:translate3d(0,0,220px); }
+.card.pop .tree{ transform:translate3d(0,0,120px); }
+
+/* ---------- 我们自己的手写祝福（固定在卡片底部，不参与浮层） ---------- */
 .card .note{
   position:absolute;
   z-index:2;
@@ -175,8 +173,11 @@ body{
 
 /* ---------- 背面：翻转 180° 后显示的第二张图片 ---------- */
 .card-back{
-  transform:rotateY(180deg) translateZ(1px);
+  position:absolute;
+  inset:0;
+  transform:rotateY(180deg);
   overflow:hidden;
+  border-radius:10px;
   display:flex;
   align-items:center;
   justify-content:center;
@@ -205,7 +206,7 @@ body{
   pointer-events:none;
 }
 
-/* ---------- 底部提示 ---------- */
+/* ---------- 底部提示 & 陀螺仪按钮 ---------- */
 .ui{
   position:fixed;
   left:0;
@@ -228,6 +229,31 @@ body{
   text-align:center;
   text-shadow:0 1px 10px rgba(0,0,0,.75);
 }
+.gyro-btn{
+  display:none;
+  pointer-events:auto;
+  appearance:none;
+  border:1px solid rgba(255,233,200,.38);
+  background:rgba(22,13,10,.6);
+  color:#ffeeda;
+  font-family:-apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  font-size:13.5px;
+  letter-spacing:.05em;
+  padding:10px 20px;
+  border-radius:999px;
+  cursor:pointer;
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+  transition:background .2s ease, border-color .2s ease, transform .15s ease;
+}
+.gyro-btn.show{ display:inline-block; }
+.gyro-btn:active{ transform:scale(.96); }
+.gyro-btn.on{
+  border-color:rgba(255,205,140,.8);
+  background:rgba(90,36,24,.55);
+  color:#fff4e2;
+}
 @media (max-width:420px){
   .hint{ font-size:11.5px; letter-spacing:.05em; }
+  .gyro-btn{ font-size:13px; padding:10px 18px; }
 }
