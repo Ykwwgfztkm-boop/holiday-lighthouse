@@ -66,10 +66,11 @@
     // 卡片状态：scale 适配屏幕；flip 为左右翻转角度（0 正面，180 背面）
     const view = { scale: 1, flip: 0 };
     const tilt = { x: 0, y: 0, tx: 0, ty: 0 }; // rotateX / rotateY（原站 3D 效果）
-    const gyro = { active: false, listening: false, base: null, cal: 0, sumB: 0, sumG: 0 };
+    const gyro = { active: false, listening: false, prompting: false, base: null, cal: 0, sumB: 0, sumG: 0 };
 
     let flipped = false;
     let flipTarget = 0;
+    let suppressNextFlip = false;
 
     function hintNormal() {
       if (gyro.active) return '倾斜手机 · 卡片跟着你转 ✨ 点击卡片翻面';
@@ -102,6 +103,7 @@
     function gyroUI() {
       gyroBtn.textContent = '✓ 陀螺仪已开启 · 点此校准';
       gyroBtn.classList.add('on');
+      gyroBtn.classList.remove('show'); // 自动开启后不再显示按钮，界面更干净
       hint.textContent = hintNormal();
     }
 
@@ -137,6 +139,7 @@
     }
 
     async function requestGyro() {
+      if (gyro.prompting) return;
       if (gyro.active) {
         gyro.base = null;
         gyro.cal = 0;
@@ -153,6 +156,7 @@
         return;
       }
       if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        gyro.prompting = true;
         try {
           const res = await DeviceOrientationEvent.requestPermission();
           if (res === 'granted') {
@@ -170,6 +174,8 @@
         } catch (err) {
           gyroBtn.textContent = '🧭 开启失败，点此重试';
           hint.textContent = '陀螺仪需要在 HTTPS 网页中打开';
+        } finally {
+          gyro.prompting = false;
         }
       } else {
         gyro.base = null;
@@ -185,17 +191,56 @@
 
     gyroBtn.addEventListener('click', requestGyro);
 
-    // 安卓等无需授权：直接挂监听，有数据自动生效
-    if (typeof DeviceOrientationEvent !== 'undefined' &&
-        typeof DeviceOrientationEvent.requestPermission !== 'function') {
-      startGyroListener();
-    }
-
-    // 手机/iOS 显示陀螺仪按钮
     if (isTouch) {
       gyroBtn.classList.add('show');
     }
-    hint.textContent = hintNormal();
+
+    // ---------- 打开后自动开启 / 自动索要陀螺仪权限 ----------
+    if (typeof DeviceOrientationEvent !== 'undefined') {
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        // 先静默尝试一次自动开启（已授权或浏览器允许时会直接成功）
+        try {
+          const p = DeviceOrientationEvent.requestPermission();
+          if (p && typeof p.then === 'function') {
+            p.then((res) => {
+              if (res === 'granted' && !gyro.active && !gyro.listening) {
+                gyro.base = null;
+                gyro.cal = 0;
+                gyro.sumB = 0;
+                gyro.sumG = 0;
+                startGyroListener();
+              }
+            }).catch(() => {});
+          }
+        } catch (err) {}
+      } else {
+        // 安卓等无需授权：直接挂监听，页面打开有数据就自动生效
+        startGyroListener();
+      }
+    }
+
+    // 需要用户手势才能授权的浏览器（如 iOS）：打开后第一次触碰屏幕任意处自动弹窗索要权限
+    if (isTouch) {
+      const firstGesture = (e) => {
+        window.removeEventListener('touchend', firstGesture, true);
+        window.removeEventListener('click', firstGesture, true);
+        if (gyro.active || gyro.listening || gyro.prompting) return;
+        const t = e.target;
+        // 如果第一下点的是卡片，先不翻面，等权限弹窗处理完
+        if (t && card.contains(t) &&
+            typeof DeviceOrientationEvent !== 'undefined' &&
+            typeof DeviceOrientationEvent.requestPermission === 'function') {
+          suppressNextFlip = true;
+          setTimeout(() => { suppressNextFlip = false; }, 1500);
+        }
+        requestGyro();
+      };
+      window.addEventListener('touchend', firstGesture, { capture: true, passive: true });
+      window.addEventListener('click', firstGesture, { capture: true });
+    }
+
+    if (isTouch) hint.textContent = '轻触屏幕开启陀螺仪 3D 效果 ✨';
+    else hint.textContent = hintNormal();
 
     // ---------- 电脑端：照搬原站鼠标效果（mousemove 倾斜 + mouseover 浮层） ----------
     if (!isTouch && hasFineMouse) {
@@ -218,7 +263,10 @@
     }
 
     // ---------- 点击卡片：左右 180° 翻面 ----------
-    card.addEventListener('click', toggleFlip);
+    card.addEventListener('click', () => {
+      if (suppressNextFlip) { suppressNextFlip = false; return; }
+      toggleFlip();
+    });
 
     // ---------- 动画循环 ----------
     let lastT = performance.now();
