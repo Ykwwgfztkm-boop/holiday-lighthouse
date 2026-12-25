@@ -63,15 +63,16 @@ body{
   border-radius:10px;
   backface-visibility:hidden;
   -webkit-backface-visibility:hidden;
-  transform-style:preserve-3d;
+  transform-style:flat;
 }
 
-/* 正面：沿用原站布局 */
+/* 正面：沿用原站布局（平面渲染，不做子元素 3D 位移） */
 .card-front{
   display:flex;
   justify-content:center;
   align-items:center;
   transform:rotateY(0deg) translateZ(1px);
+  transform-style:flat;
 }
 /* 翻到背面后隐藏正面；在正面时隐藏背面，避免两个面同时渲染闪烁 */
 .card.flipped .card-front{ visibility:hidden; }
@@ -122,7 +123,6 @@ body{
 }
 .card .images{
   z-index:2;
-  transform-style:preserve-3d;
   margin-right:150px;
   margin-top:100px;
   margin-left:50px;
@@ -155,8 +155,6 @@ body{
   text-align:center;
   color:#4e2a1b;
   pointer-events:none;
-  transition:all 0.3s ease-out;
-  transform:translateZ(1px);
 }
 .card .note .line{
   font-family:"Kaiti SC", "STKaiti", "Songti SC", "Noto Serif SC", Georgia, serif;
@@ -208,10 +206,6 @@ body{
 }
 
 /* ---------- 3D 浮层效果（来自原站的 translateZ 分层） ---------- */
-.card.pop .title{ transform:translate3d(0,0,80px); }
-.card.pop .santa{ transform:translate3d(0,0,110px); }
-.card.pop .tree{ transform:translate3d(0,0,60px); }
-
 /* ---------- 底部提示 & 陀螺仪按钮 ---------- */
 .ui{
   position:fixed;

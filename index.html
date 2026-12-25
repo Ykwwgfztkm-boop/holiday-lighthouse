@@ -101,10 +101,6 @@
     window.addEventListener('resize', fit);
     fit();
 
-    function setPop(on) {
-      card.classList.toggle('pop', on);
-    }
-
     // ---------- 陀螺仪 ----------
     function gyroUI() {
       gyroBtn.textContent = '✓ 陀螺仪已开启 · 点此校准';
@@ -229,14 +225,12 @@
       if (gyro.active) return;
       view.ty = clamp((window.innerWidth / 2 - e.clientX) / 20, -14, 14);
       view.tx = clamp((window.innerHeight / 2 - e.clientY) / 20, -14, 14);
-      setPop(true);
     });
 
     containerEl.addEventListener('pointerleave', (e) => {
       if (e.pointerType === 'touch' || gyro.active) return;
       view.tx = 0;
       view.ty = 0;
-      setPop(false);
     });
 
     // ---------- 手机触摸：按住拖动倾斜（无陀螺仪时的兜底） ----------
