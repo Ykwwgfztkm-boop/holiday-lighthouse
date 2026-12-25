@@ -6,13 +6,6 @@
   font-display:swap;
   src:url('assets/fonts/berkshire-swash.woff2') format('woff2');
 }
-@font-face{
-  font-family:'Eczar';
-  font-style:normal;
-  font-weight:400 800;
-  font-display:swap;
-  src:url('assets/fonts/eczar.woff2') format('woff2');
-}
 
 /* ---------- 基础（原版 jyotikumari2/Christmas-3dCard，已做移动端适配） ---------- */
 *{
@@ -26,8 +19,12 @@ html,body{
 }
 body{
   height:100dvh;
-  font-family:'Eczar', Georgia, "Songti SC", serif;
-  background:#120d0b url('assets/jyoti/bg.webp') no-repeat center center;
+  font-family:Georgia, "Songti SC", serif;
+  background-color:#120d0b;
+  background-image:url('assets/jyoti/bg.webp'), url('data:image/webp;base64,UklGRuYAAABXRUJQVlA4INoAAAAwBQCdASoYABEAPu1sq1EppaOiqAqpMB2JQBOmZDS2oYGuVBCN4wwL4ku6cs/+yubDAAD+6/hsJ54elMBICeZz4w1uskPiJiyUev9V9pFcdO+YA0cNbRLYRgJprrniGxv8nLyOM8U+VIksVTfJHCiYrf3+/sT1F/Sb/ExS3ekyC1kRhsR8vQRQ1uIpWmV21efJDAWFe2xQXoTI9x8eoQTG6vexXtnLOlMT7dM0INhF3U9G74tGZbmHkGoDL2jWSq66DQnaH35oC3pGsz0jCvrZe/oGtMF7+gUAAA==');
+  background-repeat:no-repeat;
+  background-position:center center;
+  background-size:cover;
   background-size:cover;
   touch-action:none;
   user-select:none;
@@ -78,6 +75,9 @@ body{
   width:100%;
   border-radius:10px;
   box-shadow:0 22px 60px rgba(0,0,0,.45);
+  background-image:url('data:image/webp;base64,UklGRooAAABXRUJQVlA4IH4AAAAQBQCdASoYACAAPu1srVEppaQiqAqpMB2JQBXhjSwHetogPxw4aCaYBfEcwoL/AVCgAP77pkoqkTeIZG+GrzDN/NSNuDJyvZ9n4M1E4MawXm7MOQVR5bx4HYDSArZNDjSe1GfKqpfBRgKjpQqvgEgUyeCA2bR/G/jRBg2gAAA=');
+  background-size:cover;
+  background-position:center;
 }
 .card .title{
   z-index:2;
@@ -98,7 +98,7 @@ body{
 .card .title h1{ margin:0 0 4px; }
 .card .title h3{ margin:0; }
 .card .title h2{
-  font-family:'Eczar', serif;
+  font-family:Georgia, 'Times New Roman', serif;
   font-size:25px;
   text-transform:uppercase;
 }
@@ -108,7 +108,7 @@ body{
   letter-spacing:2px;
 }
 .card .title h3{
-  font-family:'Eczar', serif;
+  font-family:Georgia, 'Times New Roman', serif;
   font-size:20px;
   text-transform:uppercase;
   margin-top:1px;
@@ -129,12 +129,18 @@ body{
   position:absolute;
   width:150px;
   transition:all 0.3s ease-out;
+  background-image:url('data:image/webp;base64,UklGRmQBAABXRUJQVlA4IFgBAABwBwCdASoYAB0APu1mpU2ppaMiMBgMATAdiWwAnS8BlPPdfX6+ACVA9rpB3cRetMU9r5/+vwH7eu3W7nw0QGbsuwLSUAD+84E2Z2tsPtX/yQyAk63IIVW9NImiRuyzR4u0Hg6kCQ4VNg6zVruJM9Rs6b7U/qEs5k2H5mPbOY/nD1BReneHSHw+dyNIbRISgm0843AvjZhQxgB24Z7/HNsE2QDe9jz3QdzNA+Fdpjpjhr9W9OftDjCUiVUO9+5V9vioPeVEq27hQfG9B6cG/ujSTVLkdipUha73mr3bnmTSWcvuvLbGK4/mov18WsAHvBJlHrbGa9t6q983uN3Z46Xl+sdUK9lvDDH3hmSqH3ztvC9MlFpCAccHIAvt7CLabtQ2qaTFUE818xjuNYhGnNFnR5THxLFTswXO1Up5fPmrkhjQJjhj9VBnQY9S+S1e5d/f+woSxEAAAA==');
+  background-size:cover;
+  background-position:center;
 }
 .card .images .tree{
   z-index:2;
   margin:200px;
   width:150px;
   transition:all 0.3s ease-out;
+  background-image:url('data:image/webp;base64,UklGRu4AAABXRUJQVlA4IOIAAABQBgCdASoYACQAPu1wrVMppiOipWmZMB2JQBdmcUS34xTarMia+FIrhtNPBh53QmaFbNEeHg96PcjOAAD8TEZZX64bwhSf1fA7dNVyTjYYIcCKCfCH8XPiexK2Da/R3aEcUTD5OtYzA4RAeTjDL1C97FnH6NT1f2ubuUBmfGiGJggiSDum5Qjb7joOitmUJXG7GAfgu+A8LssYhMOGCCwh6ouq1QziDxeqQMb6uhgbWtOiamQRcrWawuTX9KAGQkAak7/YHVV8zXNE8+t5MR/Y3bGAQWjgUo+SCr3xbepdnQAA');
+  background-size:cover;
+  background-position:center;
 }
 
 /* ---------- 原站 3D 浮层效果（照搬原 source 的位移数值） ---------- */
@@ -201,6 +207,9 @@ body{
   width:100%;
   height:100%;
   object-fit:cover;
+  background-image:url('data:image/webp;base64,UklGRuoAAABXRUJQVlA4IN4AAADwBQCdASoYABgAPu1sqlEppaOiqAqpMB2JQBWGUAdQFUHG/AqtM4hF7+8yAK28akjZV23ieZVdAAD+5b2DRI6hV1czq2uTD05Cuww3AyKNhaDeSIaO4hyEisWIAE4vUz5meL102DEkqRLeW1KL0gACVCVa2K/7e3A5v73L8IZZ3eJAS8qimNMzAERGOOkthlZ7QGiO0U4gwlsKqbaFBWG3rouGsg4Zls+UTd+j0coMdhYk5A90ugwdtFFzCVs54GGpxxujav3E/C7RGc9r7s8kNsrQulXGWwRjPQPAAAA=');
+  background-size:cover;
+  background-position:center;
 }
 .candle-fallback{
   display:block;

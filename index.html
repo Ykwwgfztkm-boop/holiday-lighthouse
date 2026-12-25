@@ -345,9 +345,9 @@
       canvas.height = Math.round(TH * dpr);
 
       const imCandle = await loadImg('assets/candle.webp');
-      const imDepth = await loadImg('assets/candle-depth-small.png');
+      const imDepth = await loadImg('assets/candle-depth-small.webp');
       candle.img = imCandle;
-      const gl = canvas.getContext('webgl', { alpha: false, antialias: false, premultipliedAlpha: false });
+      const gl = canvas.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: false });
       if (!gl || !imCandle || !imDepth) {
         candle.fallback = true;
         candle.ctx2d = canvas.getContext('2d');
@@ -356,6 +356,7 @@
         return;
       }
       candle.gl = gl;
+      gl.clearColor(0, 0, 0, 0);
 
       const vs = [
         'attribute vec2 aPos;',
