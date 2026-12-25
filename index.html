@@ -78,7 +78,7 @@
     // 卡片状态：scale 适配屏幕；flip 为左右翻转角度（0 正面，180 背面）
     const view = { scale: 1, flip: 0 };
     const tilt = { x: 0, y: 0, tx: 0, ty: 0 }; // rotateX / rotateY（原站 3D 效果）
-    const gyro = { active: false, listening: false, prompting: false, base: null, cal: 0, sumB: 0, sumG: 0 };
+    const gyro = { active: false, listening: false, prompting: false, base: null, cal: 0, sumB: 0, sumG: 0, fx: null, fy: null, fdx: 0, fdy: 0, ft: 0 };
 
     let flipped = false;
     let flipTarget = 0;
@@ -131,27 +131,65 @@
       hint.textContent = hintForState();
     }
 
+    // 陀螺仪精度提升 10 倍：死区 1.5° → 0.15°，自适应滤波在静止时抑噪、移动时快速跟随
+    const GYRO_PRECISION = 10;
+    const GYRO_DEADZONE = 1.5 / GYRO_PRECISION; // 0.15°
+    const twoPi = Math.PI * 2;
+
     function onOrient(e) {
       if (e.beta === null && e.gamma === null) return;
       const beta = e.beta || 0;    // 前后倾斜
       const gamma = e.gamma || 0;  // 左右倾斜
       if (!gyro.base) {
+        // 用前 12 次读数取平均作为水平基准（采样更多，基准更准）
         gyro.sumB += beta;
         gyro.sumG += gamma;
         gyro.cal++;
-        if (gyro.cal < 6) return;
+        if (gyro.cal < 12) return;
         gyro.base = { b: gyro.sumB / gyro.cal, g: gyro.sumG / gyro.cal };
+        gyro.fx = null;
+        gyro.fy = null;
+        gyro.fdx = 0;
+        gyro.fdy = 0;
+        gyro.ft = 0;
       }
       if (!gyro.active) {
         gyro.active = true;
         setPop(true); // 相当于原站的 mouseover，浮层展开
         gyroUI();
       }
-      let dg = gamma - gyro.base.g;
-      let db = beta - gyro.base.b;
-      if (Math.abs(dg) < 1.5) dg = 0; else dg -= Math.sign(dg) * 1.5;
-      if (Math.abs(db) < 1.5) db = 0; else db -= Math.sign(db) * 1.5;
-      // 倾斜手机 → rotateY / rotateX（最大 ±15°，对应原站鼠标移动）
+
+      const now = performance.now();
+      const dtO = gyro.ft ? Math.min(0.05, Math.max(0.004, (now - gyro.ft) / 1000)) : 0.016;
+      gyro.ft = now;
+
+      const rawG = gamma - gyro.base.g;
+      const rawB = beta - gyro.base.b;
+      if (gyro.fx === null) {
+        gyro.fx = rawG;
+        gyro.fy = rawB;
+        gyro.fdx = 0;
+        gyro.fdy = 0;
+      }
+
+      // One Euro 自适应低通滤波：静止时平滑去抖，快速倾斜时提高截止频率及时跟上
+      const alphaD = 1 - Math.exp(-twoPi * 1.2 * dtO);
+      const dxG = (rawG - gyro.fx) / dtO;
+      gyro.fdx += alphaD * (dxG - gyro.fdx);
+      const cutoffG = 1.2 + 0.06 * Math.abs(gyro.fdx);
+      gyro.fx += (1 - Math.exp(-twoPi * cutoffG * dtO)) * (rawG - gyro.fx);
+
+      const dxB = (rawB - gyro.fy) / dtO;
+      gyro.fdy += alphaD * (dxB - gyro.fdy);
+      const cutoffB = 1.2 + 0.06 * Math.abs(gyro.fdy);
+      gyro.fy += (1 - Math.exp(-twoPi * cutoffB * dtO)) * (rawB - gyro.fy);
+
+      let dg = gyro.fx;
+      let db = gyro.fy;
+      // 细死区：0.15°（原 1.5°，精度提高 10 倍）
+      if (Math.abs(dg) < GYRO_DEADZONE) dg = 0; else dg -= Math.sign(dg) * GYRO_DEADZONE;
+      if (Math.abs(db) < GYRO_DEADZONE) db = 0; else db -= Math.sign(db) * GYRO_DEADZONE;
+      // 倾斜手机 → rotateY / rotateX（最大 ±12°）
       tilt.ty = clamp(dg / 2.4, -12, 12);
       tilt.tx = clamp(db / 2.4, -12, 12);
     }
@@ -808,7 +846,7 @@
       lastT = now || performance.now();
 
       animT += dt;
-      const kTilt = 1 - Math.exp(-dt * 8);
+      const kTilt = 1 - Math.exp(-dt * 14);
       const kFlip = 1 - Math.exp(-dt * 6.5);
       tilt.x += (tilt.tx - tilt.x) * kTilt;
       tilt.y += (tilt.ty - tilt.y) * kTilt;
