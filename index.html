@@ -34,9 +34,13 @@
         </div>
       </div>
 
-      <!-- 背面：翻转 180° 后显示的第二张图片 -->
-      <div class="card-back">
-        <img src="assets/muji-holiday.jpg" alt="MUJI GOOD HOLIDAYS 圣诞贺图">
+      <!-- 背面：先显示可撕开的海报，撕开后露出蜡烛 3D 视差图 -->
+      <div class="card-back" id="cardBack">
+        <div class="candle-wrap">
+          <div class="candle-stage" id="candleStage"></div>
+          <canvas class="tear-canvas" id="tearCanvas" aria-label="向下滑动撕开海报"></canvas>
+          <div class="tear-hint" id="tearHint"><span>向下滑动 · 撕开海报 ✨</span></div>
+        </div>
       </div>
     </div>
   </div>
@@ -54,6 +58,11 @@
     const card = document.getElementById('card');
     const gyroBtn = document.getElementById('gyroBtn');
     const hint = document.getElementById('hint');
+    const cardBack = document.getElementById('cardBack');
+    const candleStage = document.getElementById('candleStage');
+    const tearCanvas = document.getElementById('tearCanvas');
+    const tearHint = document.getElementById('tearHint');
+    const tearCtx = tearCanvas.getContext('2d');
 
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
@@ -71,16 +80,28 @@
     let flipped = false;
     let flipTarget = 0;
     let suppressNextFlip = false;
+    let tearSuppressFlip = false;
 
     function hintNormal() {
       if (gyro.active) return '倾斜手机 · 卡片跟着你转 ✨ 点击卡片翻面';
       return '点击卡片翻面 ✨';
     }
 
+    function hintForState() {
+      if (flipped) {
+        if (!tear.done) return '向下滑动 · 撕开海报 ✨';
+        return (gyro.active && isTouch)
+          ? '倾斜手机 · 蜡烛跟着你动 ✨'
+          : '蜡烛 3D 已露出 ✨ 点击卡片翻回正面';
+      }
+      return hintNormal();
+    }
+
     function toggleFlip() {
       flipped = !flipped;
       flipTarget = flipped ? 180 : 0;
-      hint.textContent = flipped ? '点击卡片翻回正面 ✨' : hintNormal();
+      hint.textContent = hintForState();
+      if (flipped) setupBack();
     }
 
     // ---------- 自适应屏幕大小：整张卡片等比缩放 ----------
@@ -104,7 +125,7 @@
       gyroBtn.textContent = '✓ 陀螺仪已开启 · 点此校准';
       gyroBtn.classList.add('on');
       gyroBtn.classList.remove('show'); // 自动开启后不再显示按钮，界面更干净
-      hint.textContent = hintNormal();
+      hint.textContent = hintForState();
     }
 
     function onOrient(e) {
@@ -265,8 +286,368 @@
     // ---------- 点击卡片：左右 180° 翻面 ----------
     card.addEventListener('click', () => {
       if (suppressNextFlip) { suppressNextFlip = false; return; }
+      if (tearSuppressFlip || performance.now() < (tear.suppressClickUntil || 0)) {
+        tearSuppressFlip = false;
+        return;
+      }
       toggleFlip();
     });
+
+    // ---------- 背面：向下撕开海报 → 露出蜡烛 3D 视差图 ----------
+    const TW = 400, TH = 600;
+    const tearDPR = Math.min(2, window.devicePixelRatio || 1);
+
+    const tear = {
+      setup: false, ready: false, done: false,
+      dragging: false, moved: false, finishing: false,
+      startX: 0, startY: 0, startP: 0, lastY: 0, lastT: 0, vel: 0,
+      target: 0, progress: 0, lastEdge: 0, spawnAcc: 0,
+      particles: [], raf: 0, lastFrame: 0,
+      img: null, sample: null, sampleW: 60, sampleH: 80,
+      jagX: [], jagY: [],
+    };
+    let candleInited = false;
+
+    async function initCandle() {
+      if (candleInited) return;
+      candleInited = true;
+      try {
+        await import('./assets/parallax/parallax.js');
+        const el = document.createElement('img-auto-parallax');
+        el.className = 'candle-3d';
+        el.setAttribute('src', 'assets/candle.jpg');
+        el.setAttribute('src-depth', 'assets/candle-depth.png');
+        el.setAttribute('renderer', 'webgl');
+        el.setAttribute('layer', 'image');
+        el.setAttribute('strength', '0.07');
+        el.setAttribute('idle', 'sway');
+        el.setAttribute('trigger', 'auto');
+        el.setAttribute('trigger-target', 'document');
+        el.setAttribute('alt', '红酒香氛蜡烛');
+        candleStage.appendChild(el);
+      } catch (err) {
+        console.warn('[candle] parallax init failed', err);
+        candleStage.innerHTML = '<img class="candle-fallback" src="assets/candle.jpg" alt="红酒香氛蜡烛">';
+      }
+    }
+
+    function setupBack() {
+      initCandle();
+      if (!tear.setup) {
+        tear.setup = true;
+        setupTearCanvas();
+      }
+    }
+
+    function setupTearCanvas() {
+      tearCanvas.width = Math.round(TW * tearDPR);
+      tearCanvas.height = Math.round(TH * tearDPR);
+      tearCtx.setTransform(tearDPR, 0, 0, tearDPR, 0, 0);
+
+      // 固定的锯齿撕裂边
+      let seed = 20261225;
+      const rnd = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      const N = 50;
+      for (let i = 0; i <= N; i++) {
+        tear.jagX.push((i / N) * TW);
+        tear.jagY.push((rnd() * 2 - 1) * 7 + Math.sin(i * 0.85) * 3.2);
+      }
+
+      const img = new Image();
+      img.onload = () => onPosterLoad(img);
+      img.onerror = () => { tear.ready = true; cardBack.classList.add('poster-ready'); };
+      img.src = 'assets/muji-holiday.jpg';
+      if (img.complete && img.naturalWidth) onPosterLoad(img);
+    }
+
+    function onPosterLoad(img) {
+      tear.img = img;
+      const sc = document.createElement('canvas');
+      sc.width = tear.sampleW;
+      sc.height = tear.sampleH;
+      const sx = sc.getContext('2d');
+      const s = Math.max(tear.sampleW / img.naturalWidth, tear.sampleH / img.naturalHeight);
+      sx.drawImage(img,
+        (tear.sampleW - img.naturalWidth * s) / 2,
+        (tear.sampleH - img.naturalHeight * s) / 2,
+        img.naturalWidth * s, img.naturalHeight * s);
+      try {
+        tear.sample = sx.getImageData(0, 0, tear.sampleW, tear.sampleH).data;
+      } catch (e) {
+        tear.sample = null;
+      }
+      tear.ready = true;
+      cardBack.classList.add('poster-ready');
+      if (!tear.done) drawStaticPoster();
+    }
+
+    function drawPosterFull(c, w, h) {
+      const img = tear.img;
+      if (!img) return;
+      c.save();
+      c.fillStyle = '#0b0807';
+      c.fillRect(0, 0, w, h);
+      // 背景：封面图铺满并压暗
+      const cs = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+      const cw = img.naturalWidth * cs, ch = img.naturalHeight * cs;
+      c.globalAlpha = 0.5;
+      c.drawImage(img, (w - cw) / 2, (h - ch) / 2, cw, ch);
+      c.globalAlpha = 1;
+      c.fillStyle = 'rgba(10,7,5,0.62)';
+      c.fillRect(0, 0, w, h);
+      // 海报本体完整居中（保持 3:4 比例）
+      const fs = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+      const fw = img.naturalWidth * fs, fh = img.naturalHeight * fs;
+      c.drawImage(img, (w - fw) / 2, (h - fh) / 2, fw, fh);
+      c.restore();
+    }
+
+    function drawTornPoster(c, yEdge) {
+      if (yEdge <= -8) {
+        drawPosterFull(c, TW, TH);
+        return;
+      }
+      c.save();
+      c.beginPath();
+      c.moveTo(0, TH);
+      c.lineTo(0, yEdge + tear.jagY[0]);
+      for (let i = 1; i < tear.jagX.length; i++) {
+        c.lineTo(tear.jagX[i], yEdge + tear.jagY[i]);
+      }
+      c.lineTo(TW, TH);
+      c.closePath();
+      c.clip();
+      drawPosterFull(c, TW, TH);
+      c.restore();
+
+      if (yEdge > -6 && yEdge < TH + 10) {
+        c.save();
+        c.beginPath();
+        c.moveTo(tear.jagX[0], yEdge + tear.jagY[0]);
+        for (let i = 1; i < tear.jagX.length; i++) {
+          c.lineTo(tear.jagX[i], yEdge + tear.jagY[i]);
+        }
+        c.lineJoin = 'round';
+        c.strokeStyle = 'rgba(0,0,0,0.35)';
+        c.lineWidth = 6;
+        c.stroke();
+        c.strokeStyle = 'rgba(255,248,236,0.95)';
+        c.lineWidth = 2.2;
+        c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,0.55)';
+        c.lineWidth = 0.9;
+        c.translate(0, -1.6);
+        c.stroke();
+        c.restore();
+      }
+    }
+
+    function samplePosterColor(nx, ny) {
+      if (!tear.sample) {
+        const fb = ['#f1e7d3', '#e8dcc5', '#a51f2b', '#8f8676', '#2d4a34'];
+        return fb[(Math.floor(nx * 7) + Math.floor(ny * 13)) % fb.length];
+      }
+      const x = clamp(Math.floor(nx * (tear.sampleW - 1)), 0, tear.sampleW - 1);
+      const y = clamp(Math.floor(ny * (tear.sampleH - 1)), 0, tear.sampleH - 1);
+      const i = (y * tear.sampleW + x) * 4;
+      const d = tear.sample;
+      return 'rgb(' + d[i] + ',' + d[i + 1] + ',' + d[i + 2] + ')';
+    }
+
+    function emitShard(x, y, boost) {
+      if (tear.particles.length > 300) return;
+      const big = Math.random() < 0.16;
+      const w = big ? 14 + Math.random() * 26 : 3 + Math.random() * 8;
+      const h = big ? 6 + Math.random() * 12 : 2 + Math.random() * 5;
+      tear.particles.push({
+        x, y,
+        vx: (Math.random() - 0.5) * 220 * boost,
+        vy: (20 + Math.random() * 140) * boost,
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 12,
+        w, h,
+        color: samplePosterColor(x / TW, clamp(y / TH, 0.12, 0.9)),
+        life: 0,
+        max: 0.8 + Math.random() * 0.7,
+      });
+    }
+
+    function spawnBand(y0, y1) {
+      const band = y1 - y0;
+      if (band <= 0.2) return;
+      tear.spawnAcc += band * 0.22;
+      if (tear.spawnAcc > 220) tear.spawnAcc = 220;
+      while (tear.spawnAcc >= 1 && tear.particles.length < 280) {
+        tear.spawnAcc -= 1;
+        emitShard(Math.random() * TW, y0 + Math.random() * band, 1);
+      }
+    }
+
+    function burstParticles() {
+      for (let i = 0; i < 120; i++) {
+        emitShard(Math.random() * TW, Math.random() * TH, 1.15);
+      }
+    }
+
+    function completeTear() {
+      if (tear.done) return;
+      tear.done = true;
+      tear.dragging = false;
+      tear.finishing = false;
+      tear.target = 1;
+      tear.progress = 1;
+      tearCanvas.classList.remove('dragging');
+      cardBack.classList.remove('tearing');
+      cardBack.classList.add('torn');
+      tearHint.classList.add('hide');
+      hint.textContent = hintForState();
+      burstParticles();
+    }
+
+    function drawStaticPoster() {
+      if (!tear.ready || tear.done) return;
+      tearCtx.setTransform(tearDPR, 0, 0, tearDPR, 0, 0);
+      tearCtx.clearRect(0, 0, TW, TH);
+      drawPosterFull(tearCtx, TW, TH);
+    }
+
+    function renderTearFrame(dt, yEdge) {
+      const c = tearCtx;
+      c.setTransform(tearDPR, 0, 0, tearDPR, 0, 0);
+      c.clearRect(0, 0, TW, TH);
+
+      if (!tear.done && tear.ready) {
+        if (tear.progress <= 0.0005) {
+          drawPosterFull(c, TW, TH);
+          cardBack.classList.remove('tearing');
+        } else {
+          cardBack.classList.add('tearing');
+          drawTornPoster(c, yEdge);
+        }
+      }
+
+      for (let i = tear.particles.length - 1; i >= 0; i--) {
+        const p = tear.particles[i];
+        p.vy += 1050 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vr * dt;
+        p.life += dt;
+        if (p.y > TH + 40 || p.life > p.max) {
+          tear.particles.splice(i, 1);
+          continue;
+        }
+        const fade = p.life > p.max * 0.7
+          ? Math.max(0, 1 - (p.life - p.max * 0.7) / (p.max * 0.3))
+          : 1;
+        c.save();
+        c.globalAlpha = fade;
+        c.translate(p.x, p.y);
+        c.rotate(p.rot);
+        c.fillStyle = p.color;
+        c.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        c.fillStyle = 'rgba(255,250,240,0.55)';
+        c.fillRect(-p.w / 2, -p.h / 2, p.w, Math.max(1, p.h * 0.18));
+        c.restore();
+      }
+    }
+
+    function tearFrame(now) {
+      tear.raf = 0;
+      const dt = Math.min(0.05, Math.max(0.001, (now - tear.lastFrame) / 1000));
+      tear.lastFrame = now;
+
+      if (tear.finishing && !tear.done) {
+        tear.target = Math.min(1, tear.target + dt * 2.4);
+      }
+      tear.progress += (tear.target - tear.progress) * Math.min(1, dt * 16);
+      if (Math.abs(tear.target - tear.progress) < 0.002) tear.progress = tear.target;
+
+      const yEdge = tear.progress * (TH + 24) - 12;
+      if (tear.ready && !tear.done && tear.progress > 0 && yEdge > tear.lastEdge) {
+        spawnBand(Math.max(0, tear.lastEdge), Math.min(TH, Math.max(0, yEdge)));
+        tear.lastEdge = yEdge;
+      }
+      if (!tear.done && tear.target >= 0.999 && tear.progress >= 0.985) {
+        completeTear();
+      }
+      renderTearFrame(dt, yEdge);
+
+      const busy = tear.dragging || tear.finishing || tear.particles.length > 0 ||
+        Math.abs(tear.target - tear.progress) > 0.003;
+      if (busy) {
+        tear.raf = requestAnimationFrame(tearFrame);
+      } else if (tear.done) {
+        tearCanvas.classList.add('finished');
+      }
+    }
+
+    function startTearLoop() {
+      if (!tear.raf) {
+        tear.lastFrame = performance.now();
+        tear.raf = requestAnimationFrame(tearFrame);
+      }
+    }
+
+    tearCanvas.addEventListener('pointerdown', (e) => {
+      if (!tear.ready || tear.done || tear.finishing || !flipped) return;
+      tear.dragging = true;
+      tear.moved = false;
+      tear.startX = e.clientX;
+      tear.startY = e.clientY;
+      tear.startP = tear.target;
+      tear.lastY = e.clientY;
+      tear.lastT = performance.now();
+      tear.vel = 0;
+      tearCanvas.classList.add('dragging');
+      try { tearCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+      // 借这次手势再尝试开启一次陀螺仪（iPhone 需要用户手势）
+      if (!gyro.active && !gyro.listening && !gyro.prompting) requestGyro();
+      startTearLoop();
+      e.preventDefault();
+    });
+
+    tearCanvas.addEventListener('pointermove', (e) => {
+      if (!tear.dragging || tear.done) return;
+      const dy = e.clientY - tear.startY;
+      if (Math.abs(dy) > 5 || Math.abs(e.clientX - tear.startX) > 5) {
+        tear.moved = true;
+        tear.suppressClickUntil = performance.now() + 500;
+      }
+      const now = performance.now();
+      const dtv = (now - tear.lastT) / 1000;
+      if (dtv > 0.004) {
+        tear.vel = (e.clientY - tear.lastY) / dtv;
+        tear.lastY = e.clientY;
+        tear.lastT = now;
+      }
+      const dist = Math.max(160, TH * 0.62 * (view.scale || 1));
+      tear.target = clamp(tear.startP + dy / dist, 0, 1);
+      startTearLoop();
+      e.preventDefault();
+    });
+
+    function endTearDrag(e) {
+      const wasDragging = tear.dragging;
+      tear.dragging = false;
+      tearCanvas.classList.remove('dragging');
+      if (tear.moved) {
+        // 刚滑完松手时浏览器还会补一个 click，这里压住它，避免误翻回正面
+        tearSuppressFlip = true;
+        tear.suppressClickUntil = performance.now() + 700;
+        setTimeout(() => { tearSuppressFlip = false; }, 500);
+      }
+      if (!wasDragging || tear.done) return;
+      if (tear.moved && (tear.target > 0.8 || tear.vel > 1.3)) {
+        tear.finishing = true;
+      }
+      startTearLoop();
+    }
+    tearCanvas.addEventListener('pointerup', endTearDrag);
+    tearCanvas.addEventListener('pointercancel', endTearDrag);
 
     // ---------- 动画循环 ----------
     let lastT = performance.now();

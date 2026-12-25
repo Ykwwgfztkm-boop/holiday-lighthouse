@@ -171,39 +171,88 @@ body{
   text-align:center;
 }
 
-/* ---------- 背面：翻转 180° 后显示的第二张图片 ---------- */
+/* ---------- 背面：可撕开的海报 + 蜡烛 3D 视差层 ---------- */
 .card-back{
   position:absolute;
   inset:0;
   transform:rotateY(180deg);
   overflow:hidden;
   border-radius:10px;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  background:#0b0807;
+  background:#0b0705;
   box-shadow:0 22px 60px rgba(0,0,0,.5);
   border:1px solid rgba(255,238,215,.16);
 }
-.card-back::before{
-  content:"";
+.candle-wrap{
   position:absolute;
-  inset:-30px;
-  background:url('assets/muji-holiday.jpg') center center / cover no-repeat;
-  filter:blur(34px) brightness(.4) saturate(.9);
-  transform:scale(1.15);
+  inset:0;
+  border-radius:9px;
+  overflow:hidden;
 }
-.card-back img{
-  position:relative;
-  z-index:1;
+.candle-stage{
+  position:absolute;
+  inset:0;
+}
+/* 海报画好之前先别露出底下的蜡烛，避免闪一下 */
+.card-back:not(.poster-ready) .candle-stage{
+  visibility:hidden;
+}
+.candle-3d{
   display:block;
   width:100%;
   height:100%;
-  object-fit:contain;
-  user-select:none;
-  -webkit-user-select:none;
-  -webkit-user-drag:none;
+  object-fit:cover;
+}
+.candle-fallback{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+.tear-canvas{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  display:block;
+  z-index:3;
+  border-radius:inherit;
+  touch-action:none;
+  cursor:grab;
+}
+.tear-canvas.dragging{ cursor:grabbing; }
+.tear-canvas.finished{
+  opacity:0;
   pointer-events:none;
+}
+.tear-hint{
+  position:absolute;
+  z-index:4;
+  left:0;
+  right:0;
+  bottom:22px;
+  text-align:center;
+  pointer-events:none;
+  transition:opacity .3s ease;
+}
+.tear-hint span{
+  display:inline-block;
+  padding:8px 15px;
+  border-radius:999px;
+  background:rgba(15,10,8,.58);
+  border:1px solid rgba(255,238,215,.25);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+  font-family:-apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  font-size:12px;
+  letter-spacing:.08em;
+  color:#fff5e4;
+  text-shadow:0 1px 8px rgba(0,0,0,.7);
+  animation:tearHintPulse 1.8s ease-in-out infinite;
+}
+.tear-hint.hide{ opacity:0; }
+@keyframes tearHintPulse{
+  0%,100%{ transform:translateY(0); opacity:.86; }
+  50%{ transform:translateY(4px); opacity:1; }
 }
 
 /* ---------- 底部提示 & 陀螺仪按钮 ---------- */
