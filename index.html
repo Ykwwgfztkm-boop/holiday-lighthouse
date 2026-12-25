@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#140d0a">
   <title>圣诞快乐 · 3D 贺卡</title>
-  <link rel="icon" href="assets/jyoti/icon.png">
+  <link rel="icon" href="assets/jyoti/icon-small.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,7 +14,7 @@
     <div class="card" id="card">
       <div class="card-inner">
         <div class="card-bg">
-          <img src="assets/jyoti/card.jpg" alt="圣诞贺卡">
+          <img src="assets/jyoti/card.webp" alt="圣诞贺卡">
         </div>
 
         <div class="title">
@@ -29,8 +29,8 @@
         </div>
 
         <div class="images">
-          <img src="assets/jyoti/Santa.jpg" class="santa" alt="圣诞老人">
-          <img src="assets/jyoti/tree.png" class="tree" alt="圣诞树">
+          <img src="assets/jyoti/santa.webp" class="santa" alt="圣诞老人">
+          <img src="assets/jyoti/tree.webp" class="tree" alt="圣诞树">
         </div>
       </div>
 
@@ -315,8 +315,8 @@
         await import('./assets/parallax/parallax.js');
         const el = document.createElement('img-auto-parallax');
         el.className = 'candle-3d';
-        el.setAttribute('src', 'assets/candle.jpg');
-        el.setAttribute('src-depth', 'assets/candle-depth.png');
+        el.setAttribute('src', 'assets/candle.webp');
+        el.setAttribute('src-depth', 'assets/candle-depth-small.png');
         el.setAttribute('renderer', 'webgl');
         el.setAttribute('layer', 'image');
         el.setAttribute('strength', '0.07');
@@ -327,7 +327,7 @@
         candleStage.appendChild(el);
       } catch (err) {
         console.warn('[candle] parallax init failed', err);
-        candleStage.innerHTML = '<img class="candle-fallback" src="assets/candle.jpg" alt="红酒香氛蜡烛">';
+        candleStage.innerHTML = '<img class="candle-fallback" src="assets/candle.webp" alt="红酒香氛蜡烛">';
       }
     }
 
@@ -359,7 +359,7 @@
       const img = new Image();
       img.onload = () => onPosterLoad(img);
       img.onerror = () => { tear.ready = true; cardBack.classList.add('poster-ready'); };
-      img.src = 'assets/muji-holiday.jpg';
+      img.src = 'assets/muji-holiday.webp';
       if (img.complete && img.naturalWidth) onPosterLoad(img);
     }
 
