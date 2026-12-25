@@ -205,8 +205,7 @@ body{
   pointer-events:none;
 }
 
-/* ---------- 3D 浮层效果（来自原站的 translateZ 分层） ---------- */
-/* ---------- 底部提示 & 陀螺仪按钮 ---------- */
+/* ---------- 底部提示 ---------- */
 .ui{
   position:fixed;
   left:0;
@@ -229,32 +228,6 @@ body{
   text-align:center;
   text-shadow:0 1px 10px rgba(0,0,0,.75);
 }
-.gyro-btn{
-  display:none;
-  pointer-events:auto;
-  appearance:none;
-  border:1px solid rgba(255,233,200,.38);
-  background:rgba(22,13,10,.6);
-  color:#ffeeda;
-  font-family:-apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
-  font-size:13.5px;
-  letter-spacing:.05em;
-  padding:10px 20px;
-  border-radius:999px;
-  cursor:pointer;
-  backdrop-filter:blur(10px);
-  -webkit-backdrop-filter:blur(10px);
-  transition:background .2s ease, border-color .2s ease, transform .15s ease;
-}
-.gyro-btn.show{ display:inline-block; }
-.gyro-btn:active{ transform:scale(.96); }
-.gyro-btn.on{
-  border-color:rgba(255,205,140,.8);
-  background:rgba(90,36,24,.55);
-  color:#fff4e2;
-}
-
 @media (max-width:420px){
   .hint{ font-size:11.5px; letter-spacing:.05em; }
-  .gyro-btn{ font-size:13px; padding:10px 18px; }
 }
