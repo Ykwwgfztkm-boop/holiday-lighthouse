@@ -65,9 +65,9 @@ body{
   align-items:center;
   transform-style:preserve-3d;
 }
-/* 翻到背面后隐藏正面；在正面时隐藏背面（不用 backface-visibility，Safari 更稳） */
-.card.flipped .card-inner{ visibility:hidden; }
-.card:not(.flipped) .card-back{ visibility:hidden; }
+/* 翻到背面后隐藏正面；在正面时隐藏背面（用 display 切换，WebKit 3D 子元素也能可靠隐藏） */
+.card.flipped .card-inner{ display:none; }
+.card:not(.flipped) .card-back{ display:none; }
 
 .card .card-bg{
   position:absolute;

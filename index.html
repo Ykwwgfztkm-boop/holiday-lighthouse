@@ -56,10 +56,12 @@
     const hint = document.getElementById('hint');
 
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    const isTouch = window.matchMedia('(pointer: coarse)').matches ||
-      ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
     const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isTouch = isIOS || window.matchMedia('(pointer: coarse)').matches ||
+      ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    // 只有真正的鼠标设备才启用电脑端 mousemove 效果（微信 iOS 可能触发假鼠标事件）
+    const hasFineMouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
     // 卡片状态：scale 适配屏幕；flip 为左右翻转角度（0 正面，180 背面）
     const view = { scale: 1, flip: 0 };
@@ -85,7 +87,7 @@
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const availW = vw - 28;
-      const availH = vh - (isTouch || isIOS ? 150 : 104);
+      const availH = vh - (isTouch ? 150 : 104);
       view.scale = Math.min(1, availW / 400, availH / 600);
     }
     window.addEventListener('resize', fit);
@@ -124,8 +126,8 @@
       if (Math.abs(dg) < 1.5) dg = 0; else dg -= Math.sign(dg) * 1.5;
       if (Math.abs(db) < 1.5) db = 0; else db -= Math.sign(db) * 1.5;
       // 倾斜手机 → rotateY / rotateX（最大 ±15°，对应原站鼠标移动）
-      tilt.ty = clamp(dg / 2.2, -15, 15);
-      tilt.tx = clamp(db / 2.2, -15, 15);
+      tilt.ty = clamp(dg / 2.4, -12, 12);
+      tilt.tx = clamp(db / 2.4, -12, 12);
     }
 
     function startGyroListener() {
@@ -190,19 +192,18 @@
     }
 
     // 手机/iOS 显示陀螺仪按钮
-    if (isTouch || (isIOS && typeof DeviceOrientationEvent !== 'undefined' &&
-        typeof DeviceOrientationEvent.requestPermission === 'function')) {
+    if (isTouch) {
       gyroBtn.classList.add('show');
     }
     hint.textContent = hintNormal();
 
     // ---------- 电脑端：照搬原站鼠标效果（mousemove 倾斜 + mouseover 浮层） ----------
-    if (!isTouch) {
+    if (!isTouch && hasFineMouse) {
       card.addEventListener('mousemove', (e) => {
         if (gyro.active) return;
-        // 原站公式：rotateY / rotateX 跟随鼠标，限制在 ±16° 内更稳
-        tilt.ty = clamp((window.innerWidth / 2 - e.clientX) / 15, -16, 16);
-        tilt.tx = clamp((window.innerHeight / 2 - e.clientY) / 15, -16, 16);
+        // 原站公式：rotateY / rotateX 跟随鼠标，限制在 ±12° 内更稳
+        tilt.ty = clamp((window.innerWidth / 2 - e.clientX) / 15, -12, 12);
+        tilt.tx = clamp((window.innerHeight / 2 - e.clientY) / 15, -12, 12);
       });
       card.addEventListener('mouseenter', () => {
         if (!gyro.active) setPop(true);
