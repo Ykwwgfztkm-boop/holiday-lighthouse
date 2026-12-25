@@ -126,7 +126,6 @@
       }
       if (!gyro.active) {
         gyro.active = true;
-        setPop(true);
         gyroUI();
       }
       let dg = gamma - gyro.base.g;
@@ -250,7 +249,6 @@
       dragging = true;
       dragStartX = e.clientX;
       dragStartY = e.clientY;
-      setPop(true);
       try { containerEl.setPointerCapture(e.pointerId); } catch (_) {}
     });
 
@@ -261,7 +259,6 @@
       if (!gyro.active) {
         view.tx = 0;
         view.ty = 0;
-        setPop(false);
       }
     }
     containerEl.addEventListener('pointerup', endTouch);
