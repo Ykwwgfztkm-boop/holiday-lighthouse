@@ -189,7 +189,7 @@ body{
   content:"";
   position:absolute;
   inset:-30px;
-  background:url('assets/memory.jpg') center center / cover no-repeat;
+  background:url('assets/muji-holiday.jpg') center center / cover no-repeat;
   filter:blur(34px) brightness(.4) saturate(.9);
   transform:scale(1.15);
 }
